@@ -24,7 +24,7 @@ test('runsChecksScript tells running the script from reading it', () => {
   for (const ran of ['./checks.sh', 'cd repo && ./checks.sh; echo $?', 'bash checks.sh 2>&1 | tail -3', 'timeout 600 ./checks.sh', 'sh ./checks.sh', '"/tmp/x/repo/checks.sh"', 'OUT=$(./checks.sh)']) {
     assert.equal(runsChecksScript(ran), true, ran);
   }
-  for (const read of ['cat checks.sh', 'git show origin/main:checks.sh', 'grep -n test checks.sh', 'ls -la', 'echo "run ./checks.sh later" > /dev/null']) {
+  for (const read of ['cat checks.sh', 'git show origin/main:checks.sh', 'grep -n test checks.sh', 'ls -la', 'echo "run ./checks.sh later" > /dev/null', 'gh pr comment 5 --body "Evidence:\n./checks.sh: 961 passed"']) {
     assert.equal(runsChecksScript(read), false, read);
   }
 });
@@ -33,7 +33,7 @@ test('runsWholeNodeSuite tells the whole suite from named test files', () => {
   for (const whole of ['npm test', 'npm run test', 'npm test 2>&1 | tail -5', 'node --test', 'node --test test/', "node --test 'test/*.test.mjs'", 'cd ../worktrees/x && npm test']) {
     assert.equal(runsWholeNodeSuite(whole), true, whole);
   }
-  for (const some of ['node --test test/duration.test.mjs', 'node --test test/a.test.mjs test/b.test.mjs', 'npm test -- test/duration.test.mjs', 'npm install', 'node src/report.mjs', 'git commit -m "npm test passes"']) {
+  for (const some of ['node --test test/duration.test.mjs', 'node --test test/a.test.mjs test/b.test.mjs', 'npm test -- test/duration.test.mjs', 'node --test test/duration.test.mjs 2>&1 | tail -20', 'node --test test/duration.test.mjs > /tmp/out.log', 'node --test \\\n  test/duration.test.mjs', 'npm install', 'node src/report.mjs', 'git commit -m "npm test passes"', 'gh pr create --title x --body "Evidence:\nnpm test\n`npm test` passes"', "gh pr create --body-file - <<'EOF'\nRan:\nnpm test\nEOF\ngit status", "git commit -m 'npm test: all green'"]) {
     assert.equal(runsWholeNodeSuite(some), false, some);
   }
 });

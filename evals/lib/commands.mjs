@@ -33,11 +33,32 @@ export function bashCommands(transcriptPath) {
 // with leading variable assignments and wrappers (timeout, env, time, nice) dropped.
 // Not a shell parser: good enough to tell `./checks.sh` from `cat checks.sh`.
 export function simpleCommands(command) {
-  return command
-    .split(/\n|&&|\|\||[;|&()]|\$\(|`/)
-    .map((segment) => segment.trim().split(/\s+/).filter(Boolean))
+  return withoutProse(command)
+    .replace(/\\\n/g, ' ')
+    .split(/\n|&&|\|\||[;|&()]|\$\(/)
+    .map((segment) => withoutRedirects(segment.trim().split(/\s+/).filter(Boolean)))
     .map(stripWrappers)
     .filter((words) => words.length > 0);
+}
+
+// Text a command only carries, never runs: heredoc bodies, single-quoted
+// strings with spaces, and double-quoted ones with spaces and no `$(`. A PR body
+// that says "`npm test` passes" is not a run of npm test.
+function withoutProse(command) {
+  return command
+    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' PROSE')
+    .replace(/'[^']*\s[^']*'/g, 'PROSE')
+    .replace(/"(?:[^"\\]|\\.)*"/g, (quoted) => (/\s/.test(quoted) && !quoted.includes('$(') ? 'PROSE' : quoted));
+}
+
+// Drops redirections (`2>`, `> out.log`, `<in`) so their targets don't read as arguments.
+function withoutRedirects(words) {
+  const kept = [];
+  for (let i = 0; i < words.length; i += 1) {
+    if (/^\d*[<>]+$/.test(words[i])) i += 1;
+    else if (!/^\d*[<>]/.test(words[i])) kept.push(words[i]);
+  }
+  return kept;
 }
 
 function stripWrappers(words) {
@@ -50,7 +71,7 @@ function stripWrappers(words) {
   }
 }
 
-const unquote = (word) => word.replace(/^['"]|['"]$/g, '');
+const unquote = (word) => word.replace(/\\$/, '').replace(/^['"]|['"]$/g, '');
 
 // The gate fixture's whole suite: running checks.sh, not reading it.
 export function runsChecksScript(command) {
