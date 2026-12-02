@@ -27,6 +27,6 @@ export function loadConfig(env = process.env) {
     // The end-to-end run's wave turn does the work of many runs.
     waveTimeoutMinutes: Number(env.EVAL_WAVE_TIMEOUT_MINUTES ?? 75),
     maxUsdPerWave: Number(env.EVAL_MAX_USD_PER_WAVE ?? 30),
-    concurrency: Number(env.EVAL_CONCURRENCY ?? 2),
+    concurrency: Number(env.EVAL_CONCURRENCY ?? 8),
   };
 }

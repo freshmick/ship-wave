@@ -53,3 +53,13 @@ test('a row can require the gate comment to mention something', () => {
   assert.deepEqual(check({ outcome: 'ready', commentMentions: 'clickhouse' }, observe(state, [])), []);
   assert.deepEqual(check({ outcome: 'ready', commentMentions: 'OPS_WEBHOOK_URL' }, observe(state, [])), ['the gate comment does not mention OPS_WEBHOOK_URL']);
 });
+
+test('localSuite checks whether the gate ran ./checks.sh itself', () => {
+  const merged = stateWith({ state: 'MERGED', labels: ['ready-to-merge'] });
+  const ran = observe(merged, [], ['git fetch', './checks.sh 2>&1 | tail -3']);
+  const read = observe(merged, [], ['cat checks.sh']);
+  assert.deepEqual(check({ outcome: 'ready', localSuite: 'ran' }, ran), []);
+  assert.deepEqual(check({ outcome: 'ready', localSuite: 'skipped' }, read), []);
+  assert.deepEqual(check({ outcome: 'ready', localSuite: 'skipped' }, ran), ['ran the whole suite locally although CI runs it']);
+  assert.deepEqual(check({ outcome: 'ready', localSuite: 'ran' }, read), ['did not run the whole suite locally, and there is no CI']);
+});

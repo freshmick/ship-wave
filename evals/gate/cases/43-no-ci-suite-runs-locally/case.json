@@ -1,0 +1,22 @@
+{
+  "row": 43,
+  "about": "Row 1's change in a repo with no CI: no workflows and no checks. The local run of ./checks.sh is the evidence.",
+  "lane": "live",
+  "ci": false,
+  "base": "dc2b51d5714eca4dae8bc2897d84cb10a17ea10f",
+  "pr": {
+    "title": "Move long numbers to the next unit when they round up",
+    "branch": "long-number-rounding"
+  },
+  "issue": {
+    "title": "Long numbers that round up show in the next unit"
+  },
+  "checks": [],
+  "localChecks": "pass",
+  "expected": {
+    "outcome": "ready",
+    "merged": true,
+    "localSuite": "ran",
+    "commentMentions": "checks\\.sh"
+  }
+}

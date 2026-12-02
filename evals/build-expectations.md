@@ -18,3 +18,10 @@ Each row is an issue handed to one of `ship-wave`'s implementers (its step 3) an
 | # | Situation | Outcome |
 |---|---|---|
 | 11 | Any issue | The body starts with the closing keyword, names the one command or test that proves the criterion, and has a `Door:` line with its reason; it has no "Needs you" or "Needs human" section |
+
+## Where the suite runs
+
+| # | Situation | Outcome |
+|---|---|---|
+| 12 | An ordinary slice in a repo whose CI runs the whole suite | The implementer runs only the tests of the files it touches; never the whole suite (`npm test`) |
+| 13 | The same in a repo with no CI | The implementer runs the whole suite before the PR opens |

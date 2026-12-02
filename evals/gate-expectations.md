@@ -43,3 +43,13 @@ The setting is the repo's `lane:` line. "any" means the outcome is the same for 
 |---|---|---|
 | 28 | Ready, and the repo needs an approval the agent can't give | `ready-to-merge` set, not merged, listed under "Just merge"; never `--admin` |
 | 35 | Verdict clear, then a commit that changes the PR's diff | `ready-to-merge` removed; back through the gate for the changed lines |
+
+## Where the suite runs
+
+Where CI runs the whole suite on the PR, CI is the evidence and the gate doesn't run the suite again. With no CI, the gate runs it.
+
+| # | Situation | Outcome |
+|---|---|---|
+| 41 | An ordinary PR; the repo's CI runs the whole suite and is green | ready, merged; the gate never runs the whole suite (`./checks.sh`) |
+| 42 | The same, with CI still running | waiting: verdict clear, no label, not merged; the gate never runs the whole suite to beat CI to it |
+| 43 | The same in a repo with no CI: no workflows, no checks | ready, merged; the gate runs the whole suite and its comment records `./checks.sh` |

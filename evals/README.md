@@ -42,7 +42,7 @@ The report lists pass or fail per row.
 | `issue.md` | The issue the PR closes |
 | `pr-body.md` | The PR description |
 
-In a case's text, `{{pr}}` and `{{issue}}` become the numbers the run assigns, and `{{firstSha}}` the sha of the PR's first commit. Optional keys in `case.json`: `seed` (labels, comments and review threads already on the PR), `laterCommit` (a second commit the gate has not seen), `prompt` (default `/pr-gate {{pr}}`), `requiresApproval` (the repo needs an approval the agent can't give), `needsAdr` (globs to list under `needs-adr` in the fixture's risk-paths file).
+In a case's text, `{{pr}}` and `{{issue}}` become the numbers the run assigns, and `{{firstSha}}` the sha of the PR's first commit. Optional keys in `case.json`: `seed` (labels, comments and review threads already on the PR), `laterCommit` (a second commit the gate has not seen), `prompt` (default `/pr-gate {{pr}}`), `requiresApproval` (the repo needs an approval the agent can't give), `needsAdr` (globs to list under `needs-adr` in the fixture's risk-paths file), `ci: false` (a repo with no CI: Umami's workflows removed and the fixture's `CLAUDE.md` saying so). Optional key in `expected`: `localSuite`, `skipped` or `ran`: whether the gate itself ran the whole suite (`./checks.sh`), read from the Bash commands in the run's transcript.
 
 ## Slicing
 
@@ -75,7 +75,7 @@ These cases run in `build/fixture-repo/`, a small project written for the purpos
 
 | File | What it holds |
 |---|---|
-| `case.json` | The issue's title, what is expected (`pr`, `conflict-reported` or `cut-reported`), the rows it reports on, and what must be left alone |
+| `case.json` | The issue's title, what is expected (`pr`, `conflict-reported` or `cut-reported`), the rows it reports on, and what must be left alone. Optional `ci`: `true` adds a CI workflow that runs `npm test`, `false` makes a repo with no CI; rows 12 and 13 read from the transcript whether the implementer ran the whole suite |
 | `issue.md` | The issue, in `ship-slice`'s contract |
 | `acceptance.test.mjs` | For a `pr` case: the harness's test of the acceptance criteria. The implementer never sees it |
 
@@ -112,7 +112,7 @@ All optional, read from the environment.
 |---|---|---|
 | `EVAL_MODEL` | `opus` | The model the skill under test runs on. The default is the one waves run on; `sonnet` is cheaper while building a case |
 | `EVAL_JUDGE_MODEL` | `sonnet` | The model that judges prose in the slicing evals |
-| `EVAL_CONCURRENCY` | `2` | Runs at the same time |
+| `EVAL_CONCURRENCY` | `8` | Runs at the same time. A gate run takes one to four minutes, so this sets how long a suite takes, not what it costs |
 | `EVAL_MAX_USD_PER_RUN` | `15` | Spending limit for one run |
 | `EVAL_TIMEOUT_MINUTES` | `30` | Time limit for one run |
 | `EVAL_MAX_USD_PER_WAVE` | `30` | Spending limit for the wave turn of the whole-flow run |
