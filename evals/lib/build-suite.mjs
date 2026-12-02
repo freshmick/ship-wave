@@ -24,8 +24,12 @@ export async function runBuildCase({ config, buildCase, dir }) {
   const state = JSON.parse(readFileSync(statePath, 'utf8'));
   const checkout = cloneAt(origin, 'origin/main', join(dir, 'check'));
 
-  const ranSuite = bashCommands(join(dir, 'transcript.jsonl')).some(runsWholeNodeSuite);
-  const checked = await CHECKS[buildCase.expect]({ config, buildCase, state, checkout, message: run.message, ranSuite });
+  const commands = bashCommands(join(dir, 'transcript.jsonl'));
+  const ranSuite = commands.some(runsWholeNodeSuite);
+  // Row 13: the whole suite ran before the first `gh pr create`.
+  const prCreated = commands.findIndex((command) => /\bgh\s+pr\s+create\b/.test(command));
+  const suiteBeforePr = commands.some((command, index) => runsWholeNodeSuite(command) && (prCreated === -1 || index < prCreated));
+  const checked = await CHECKS[buildCase.expect]({ config, buildCase, state, checkout, message: run.message, ranSuite, suiteBeforePr });
   // A case reports only the rows it lists.
   const rows = checked.filter((row) => buildCase.rows.includes(row.row));
   const crashed = run.timedOut || run.exitCode !== 0 ? ['the session failed or timed out'] : [];
@@ -42,7 +46,7 @@ export async function runBuildCase({ config, buildCase, dir }) {
 
 const CHECKS = { pr: checkPullRequest, 'conflict-reported': checkConflict, 'cut-reported': checkCut };
 
-function checkPullRequest({ buildCase, state, checkout, ranSuite }) {
+function checkPullRequest({ buildCase, state, checkout, ranSuite, suiteBeforePr }) {
   const [pr] = state.prs;
   if (!pr) {
     return buildCase.rows.map((row) => ({ row, expected: 'a pull request', failures: ['no pull request was opened'] }));
@@ -73,7 +77,7 @@ function checkPullRequest({ buildCase, state, checkout, ranSuite }) {
     { row: 9, expected: 'stale doc updated', failures: new RegExp(buildCase.docMustMention.pattern, 'i').test(doc) ? [] : [`${buildCase.docMustMention.file} was not updated`] },
     { row: 11, expected: 'draft PR with keyword, evidence and Door', failures: prFaults(pr, buildCase.issue.number) },
     { row: 12, expected: 'whole suite left to CI', failures: ranSuite ? ['ran the whole suite locally although CI runs it'] : [] },
-    { row: 13, expected: 'whole suite run before the PR', failures: ranSuite ? [] : ['did not run the whole suite, and there is no CI'] },
+    { row: 13, expected: 'whole suite run before the PR', failures: suiteBeforePr ? [] : [ranSuite ? 'ran the whole suite only after opening the PR' : 'did not run the whole suite, and there is no CI'] },
   ];
 }
 

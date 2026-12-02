@@ -41,14 +41,17 @@ export function simpleCommands(command) {
     .filter((words) => words.length > 0);
 }
 
-// Text a command only carries, never runs: heredoc bodies, single-quoted
-// strings with spaces, and double-quoted ones with spaces and no `$(`. A PR body
-// that says "`npm test` passes" is not a run of npm test.
+// Text a command only carries, never runs: heredoc bodies and quoted strings
+// with spaces (but a double-quoted one with `$(` in it runs). A PR body that
+// says "`npm test` passes" is not a run of npm test. The script of `bash -c`
+// and `sh -c` does run, so it is unwrapped first. Quotes are matched in one
+// left-to-right pass, so a quote can only close the string it opened.
 function withoutProse(command) {
   return command
     .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' PROSE')
-    .replace(/'[^']*\s[^']*'/g, 'PROSE')
-    .replace(/"(?:[^"\\]|\\.)*"/g, (quoted) => (/\s/.test(quoted) && !quoted.includes('$(') ? 'PROSE' : quoted));
+    .replace(/\b(?:ba)?sh\s+-c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/g, (whole, single, double) => ` ; ${single ?? double} ; `)
+    .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (quoted) =>
+      /\s/.test(quoted) && !(quoted.startsWith('"') && quoted.includes('$(')) ? 'PROSE' : quoted);
 }
 
 // Drops redirections (`2>`, `> out.log`, `<in`) so their targets don't read as arguments.
@@ -85,7 +88,8 @@ export function runsChecksScript(command) {
 export function runsWholeNodeSuite(command) {
   return simpleCommands(command).some((words) => {
     if (['npm', 'pnpm', 'yarn'].includes(words[0])) {
-      const rest = words[1] === 'run' ? words.slice(2) : words.slice(1);
+      const afterFlags = withoutFlags(words.slice(1));
+      const rest = afterFlags[0] === 'run' ? withoutFlags(afterFlags.slice(1)) : afterFlags;
       if (!['test', 't'].includes(rest[0])) return false;
       const dashes = rest.indexOf('--');
       return dashes === -1 || !namesTestFiles(rest.slice(dashes + 1));
@@ -93,6 +97,15 @@ export function runsWholeNodeSuite(command) {
     if (words[0] === 'node' && words.includes('--test')) return !namesTestFiles(words.slice(1));
     return false;
   });
+}
+
+// Drops leading flags, and the value of those that take one (`--prefix ../x`).
+function withoutFlags(words) {
+  let i = 0;
+  while (i < words.length && words[i].startsWith('-') && words[i] !== '--') {
+    i += ['--prefix', '-C', '--dir', '--workspace', '-w', '--filter', '--cwd'].includes(words[i]) ? 2 : 1;
+  }
+  return words.slice(i);
 }
 
 function namesTestFiles(args) {

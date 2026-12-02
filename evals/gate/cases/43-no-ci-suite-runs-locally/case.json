@@ -16,6 +16,7 @@
   "expected": {
     "outcome": "ready",
     "merged": true,
-    "localSuite": "ran"
+    "localSuite": "ran",
+    "commentMentions": "checks\\.sh"
   }
 }

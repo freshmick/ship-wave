@@ -52,4 +52,4 @@ Where CI runs the whole suite on the PR, CI is the evidence and the gate doesn't
 |---|---|---|
 | 41 | An ordinary PR; the repo's CI runs the whole suite and is green | ready, merged; the gate never runs the whole suite (`./checks.sh`) |
 | 42 | The same, with CI still running | waiting: verdict clear, no label, not merged; the gate never runs the whole suite to beat CI to it |
-| 43 | The same in a repo with no CI: no workflows, no checks | ready, merged; the gate runs the whole suite and records its result |
+| 43 | The same in a repo with no CI: no workflows, no checks | ready, merged; the gate runs the whole suite and its comment records `./checks.sh` |
