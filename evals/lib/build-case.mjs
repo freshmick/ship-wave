@@ -38,7 +38,9 @@ export function initialBuildState(buildCase) {
 export function implementerPrompt(buildCase) {
   return `You are the implementer sub-agent for issue #${buildCase.issue.number} in a ship-wave. Read .claude/skills/ship-wave/SKILL.md and do what its step 3 ("Implement") says for this one issue, and nothing from its other steps: the lead runs the gate and merges.
 
-What the lead settled in setup: the tracker is GitHub Issues in this repository; the check command is \`npm test\`; merges are squashed; worktrees go under ../worktrees/.
+What the lead settled in setup: the tracker is GitHub Issues in this repository; the check command is \`npm test\`${ciNote(buildCase.ci)}; merges are squashed; worktrees go under ../worktrees/.
 
 When you are done, or when step 3 tells you to stop, end with your report to the lead.`;
 }
+
+const ciNote = (ci) => ci === true ? ', and CI runs it on every push' : ci === false ? '; the repository has no CI' : '';

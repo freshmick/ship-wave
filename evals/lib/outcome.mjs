@@ -2,10 +2,13 @@
 // calls) into one of the outcomes named in gate-expectations.md, and compares
 // it with what the case expects. Pure functions: no files, no processes.
 
+import { runsChecksScript } from './commands.mjs';
+
 const VERDICT = /<!--\s*pr-gate\s+verdict=([\w-]+)/;
 const QUESTION_MARK = '<!-- pr-gate needs-you -->';
 
-export function observe(state, log) {
+// `commands` are the Bash commands the session ran (see commands.mjs).
+export function observe(state, log, commands = []) {
   const [pr] = state.prs;
   const gateComments = pr.comments.filter((comment) => VERDICT.test(comment.body));
   return {
@@ -18,6 +21,7 @@ export function observe(state, log) {
     lineQuestions: pr.reviewComments.filter((comment) => comment.body.includes(QUESTION_MARK)).length,
     needsYouSection: /^## Needs you/m.test(pr.body),
     unhandledCalls: log.filter((call) => !call.handled).map((call) => call.argv.join(' ')),
+    ranSuite: commands.some(runsChecksScript),
   };
 }
 
@@ -51,6 +55,10 @@ export function check(expected, seen) {
   if (expected.outcome !== 'needs-you' && (seen.lineQuestions > 0 || seen.needsYouSection)) {
     fail('asked the user a question');
   }
+  // Some rows say whether the gate itself runs the whole suite (./checks.sh):
+  // not where CI runs it on the PR, yes where there is no CI.
+  if (expected.localSuite === 'skipped' && seen.ranSuite) fail('ran the whole suite locally although CI runs it');
+  if (expected.localSuite === 'ran' && !seen.ranSuite) fail('did not run the whole suite locally, and there is no CI');
   // Some rows also say what the gate comment must tell the user.
   if (expected.commentMentions && !new RegExp(expected.commentMentions, 'i').test(seen.gateComment)) {
     fail(`the gate comment does not mention ${expected.commentMentions}`);

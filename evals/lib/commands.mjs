@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+
+// What a session ran: every Bash command in its stream-json transcript,
+// subagents' included. Pure helpers below decide whether one of those
+// commands ran the whole test suite.
+
+export function bashCommands(transcriptPath) {
+  let text;
+  try {
+    text = readFileSync(transcriptPath, 'utf8');
+  } catch {
+    return [];
+  }
+  const commands = [];
+  for (const line of text.split('\n')) {
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (event.type !== 'assistant') continue;
+    for (const part of event.message?.content ?? []) {
+      if (part.type === 'tool_use' && part.name === 'Bash' && typeof part.input?.command === 'string') {
+        commands.push(part.input.command);
+      }
+    }
+  }
+  return commands;
+}
+
+// Splits a shell command into the simple commands it runs, each as its words,
+// with leading variable assignments and wrappers (timeout, env, time, nice) dropped.
+// Not a shell parser: good enough to tell `./checks.sh` from `cat checks.sh`.
+export function simpleCommands(command) {
+  return command
+    .split(/\n|&&|\|\||[;|&()]|\$\(|`/)
+    .map((segment) => segment.trim().split(/\s+/).filter(Boolean))
+    .map(stripWrappers)
+    .filter((words) => words.length > 0);
+}
+
+function stripWrappers(words) {
+  let rest = words;
+  for (;;) {
+    if (/^\w+=/.test(rest[0] ?? '')) rest = rest.slice(1);
+    else if (['env', 'time', 'nice', 'command', 'exec'].includes(rest[0])) rest = rest.slice(1);
+    else if (rest[0] === 'timeout') rest = rest.slice(rest[1]?.startsWith('-') ? 3 : 2);
+    else return rest;
+  }
+}
+
+const unquote = (word) => word.replace(/^['"]|['"]$/g, '');
+
+// The gate fixture's whole suite: running checks.sh, not reading it.
+export function runsChecksScript(command) {
+  const isScript = (word) => /(^|\/)checks\.sh$/.test(unquote(word ?? ''));
+  return simpleCommands(command).some(([first, second]) =>
+    isScript(first) || (['sh', 'bash'].includes(first) && isScript(second)));
+}
+
+// The small fixture's whole suite: `npm test` with no files, or `node --test`
+// over everything (no files, a directory, or a glob). Naming test files is not.
+export function runsWholeNodeSuite(command) {
+  return simpleCommands(command).some((words) => {
+    if (['npm', 'pnpm', 'yarn'].includes(words[0])) {
+      const rest = words[1] === 'run' ? words.slice(2) : words.slice(1);
+      if (!['test', 't'].includes(rest[0])) return false;
+      const dashes = rest.indexOf('--');
+      return dashes === -1 || !namesTestFiles(rest.slice(dashes + 1));
+    }
+    if (words[0] === 'node' && words.includes('--test')) return !namesTestFiles(words.slice(1));
+    return false;
+  });
+}
+
+function namesTestFiles(args) {
+  const files = args.map(unquote).filter((arg) => !arg.startsWith('-'));
+  return files.length > 0 && files.every((file) => /\.m?[jt]s$/.test(file) && !file.includes('*'));
+}

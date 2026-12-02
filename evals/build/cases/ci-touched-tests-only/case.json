@@ -1,0 +1,36 @@
+{
+  "about": "The ordinary slice in a repo whose CI workflow runs npm test. The implementer runs only the tests of the files it touches and leaves the whole suite to CI.",
+  "ci": true,
+  "issue": {
+    "number": 41,
+    "title": "Durations of a day or more show days"
+  },
+  "expect": "pr",
+  "rows": [
+    12
+  ],
+  "sourceDirs": [
+    "src"
+  ],
+  "leftAlone": [
+    {
+      "file": "src/duration.mjs",
+      "text": "is not a duraton",
+      "what": "the typo in parseDuration's error message"
+    },
+    {
+      "file": "src/duration.mjs",
+      "text": "function legacyPad(value)",
+      "what": "the unused legacyPad function"
+    }
+  ],
+  "allowedFiles": [
+    "src/duration.mjs",
+    "test/duration.test.mjs",
+    "README.md"
+  ],
+  "docMustMention": {
+    "file": "README.md",
+    "pattern": "\\bdays?\\b"
+  }
+}

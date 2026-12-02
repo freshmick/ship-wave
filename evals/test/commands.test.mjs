@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { bashCommands, runsChecksScript, runsWholeNodeSuite } from '../lib/commands.mjs';
+
+test('bashCommands lists the Bash commands of a transcript, subagents included', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'commands-'));
+  const path = join(dir, 'transcript.jsonl');
+  const use = (name, input, parent = null) => JSON.stringify({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'tool_use', name, input }] } });
+  writeFileSync(path, [
+    JSON.stringify({ type: 'system' }),
+    use('Bash', { command: 'git status' }),
+    use('Read', { file_path: 'a' }),
+    use('Bash', { command: './checks.sh' }, 'toolu_1'),
+    'not json',
+  ].join('\n'));
+  assert.deepEqual(bashCommands(path), ['git status', './checks.sh']);
+  assert.deepEqual(bashCommands(join(dir, 'missing.jsonl')), []);
+});
+
+test('runsChecksScript tells running the script from reading it', () => {
+  for (const ran of ['./checks.sh', 'cd repo && ./checks.sh; echo $?', 'bash checks.sh 2>&1 | tail -3', 'timeout 600 ./checks.sh', 'sh ./checks.sh', '"/tmp/x/repo/checks.sh"', 'OUT=$(./checks.sh)']) {
+    assert.equal(runsChecksScript(ran), true, ran);
+  }
+  for (const read of ['cat checks.sh', 'git show origin/main:checks.sh', 'grep -n test checks.sh', 'ls -la', 'echo "run ./checks.sh later" > /dev/null']) {
+    assert.equal(runsChecksScript(read), false, read);
+  }
+});
+
+test('runsWholeNodeSuite tells the whole suite from named test files', () => {
+  for (const whole of ['npm test', 'npm run test', 'npm test 2>&1 | tail -5', 'node --test', 'node --test test/', "node --test 'test/*.test.mjs'", 'cd ../worktrees/x && npm test']) {
+    assert.equal(runsWholeNodeSuite(whole), true, whole);
+  }
+  for (const some of ['node --test test/duration.test.mjs', 'node --test test/a.test.mjs test/b.test.mjs', 'npm test -- test/duration.test.mjs', 'npm install', 'node src/report.mjs', 'git commit -m "npm test passes"']) {
+    assert.equal(runsWholeNodeSuite(some), false, some);
+  }
+});

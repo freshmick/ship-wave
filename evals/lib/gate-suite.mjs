@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runAgent } from './agent-run.mjs';
+import { bashCommands } from './commands.mjs';
 import { buildFixture } from './fixture.mjs';
 import { fill, initialGhState } from './gate-case.mjs';
 import { check, observe, outcomeOf } from './outcome.mjs';
@@ -26,7 +27,7 @@ export async function runGateCase({ config, sourceRepo, gateCase, dir, numbers }
 
   const state = JSON.parse(readFileSync(statePath, 'utf8'));
   const log = readFileSync(logPath, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
-  const seen = observe(state, log);
+  const seen = observe(state, log, bashCommands(join(dir, 'transcript.jsonl')));
   const failures = check(gateCase.expected, seen);
   if (run.timedOut) failures.push(`timed out after ${config.timeoutMinutes} minutes`);
   else if (run.exitCode !== 0) failures.push(`the session exited with code ${run.exitCode}`);
